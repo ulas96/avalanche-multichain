@@ -35,20 +35,26 @@ make down
 
 ```sh
 make e2e        # throwaway local network, ~3 min once built, tears everything down
+make e2e-check  # same checks against the stack `make up` left running (leaves it running), ~30 s
 ```
 
-One subtest per service, in order; the first failure stops the run and names the service:
+Run `make e2e-check` after `make up` to confirm your stack is healthy before you build on it. Each subtest covers one
+service, in order, and the first failure stops the run and names the service. Besides the CLIs, the test calls every
+endpoint you integrate with over plain HTTP/JSON-RPC (stdlib only). Its helpers in `e2e/e2e_test.go` show the wire calls.
 
 | Subtest | Proves |
 | --- | --- |
-| `L1` | genesis, create, `ConvertSubnetToL1Tx`, validator manager initialized, validators reported by `l1 status` |
-| `SignatureAggregator` | `:8082/health` is 200 (it already signed the conversion) |
-| `Relayer` | `:8085/health` is 200, and a raw Teleporter message goes L1 → C-Chain and back |
-| `ICM` | registry + TestMessenger on both chains; a message each way is delivered and readable |
-| `ICTT` | `check`, home + remote deployed, remote registered, collateralized, tokens minted on the L1 as native coin, sent back as ERC20, burned fees reported |
-| `RelayerRecovery` | a message sent while the relayer is down is delivered after it restarts |
+| `L1` | genesis, create, `ConvertSubnetToL1Tx`, validator manager initialized; P-Chain `getCurrentValidators` lists every validator with its weight; ValidatorManager (`0xfacade…`) is owned by the PoAManager, which is owned by `owner` |
+| `Chains` | for both chains in `chains.json`: `eth_chainId` (L1's = `evmChainId`), node bootstrapped and healthy, WebSocket endpoint accepts a handshake, TeleporterMessenger and Warp precompile present |
+| `Relayer` | `:8085/health` and metrics, and a raw Teleporter message goes L1 → C-Chain and back |
+| `SignatureAggregator` | `:8082/health` and metrics, and `POST /aggregate-signatures` signs a real Warp message from the L1 |
+| `ICM` | registry + TestMessenger on both chains (code at the recorded addresses); a message each way is delivered and `icm read` returns it |
+| `ICTT` | `check`, home + remote deployed, remote registered, collateralized, tokens minted on the L1 as native coin, sent back as ERC20, burned fees reported; token, home and remote have code |
+| `Rerun` | `l1 create/services/convert/init-vm`, `icm deploy` and `ictt all` are safe to re-run (a second ICTT round trip) |
+| `RelayerRecovery` | a message sent while the relayer is down is delivered after it restarts (`make e2e` only) |
 
-Logs of the aggregator and relayer: `l1/deploy/local/*.log`.
+`e2e-check` and `e2e-fuji` end with an integration summary: relayer and aggregator URLs, `chains.json` and the ICTT
+addresses. Logs of the aggregator and relayer: `l1/deploy/local/*.log`.
 
 ## Fuji
 
@@ -56,8 +62,9 @@ Logs of the aggregator and relayer: `l1/deploy/local/*.log`.
    `genesis`, `create`, `services`, aggregator, `-yes convert`, `init-vm`, relayer.
 2. Fill the ICTT part of `.env` (see `.env.example`).
 3. `make NETWORK=fuji icm-demo ictt-all`
-4. `make e2e-fuji` re-checks the relayer, ICM and ICTT against it (skipped while `l1/state/fuji.json` has no
-   initialized validator set). `RELAYER_URL` overrides `http://127.0.0.1:8085`.
+4. `make e2e-fuji` re-checks the L1, chains, relayer, ICM and ICTT against it (skipped while `l1/state/fuji.json` has
+   no initialized validator set). `RELAYER_URL` overrides `http://127.0.0.1:8085`. The aggregator check uses
+   `signatureAggregatorUrl` or `AGGREGATOR_URL`, and is skipped if nothing answers there.
 
 ## Notes
 

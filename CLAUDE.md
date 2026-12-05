@@ -18,12 +18,13 @@ make up / down  # local network + L1 + aggregator (:8082) + relayer (:8085), lef
 make icm-demo   # ICM message each way
 make ictt-all   # ICTT deploy + send both ways
 make e2e        # full local end-to-end (~3 min once built, needs `make bins`), tears down after
+make e2e-check  # same checks against the stack `make up` left running; leaves it running
 make e2e-fuji   # same checks against a launched Fuji L1 (skips if l1/state/fuji.json not initialized)
 ```
 
 Single unit test: `cd l1 && go test ./internal/genesis -run TestBuildParsesWithSubnetEVM` (run from inside the module).
 The e2e test is behind the `e2e` build tag (`cd e2e && go test -tags e2e -run TestLocal .`). Its subtests (`L1`,
-`SignatureAggregator`, `Relayer`, `ICM`, `ICTT`, `RelayerRecovery`) build on each other's state, so they can't be run
+`Chains`, `Relayer`, `SignatureAggregator`, `ICM`, `ICTT`, `Rerun`, `RelayerRecovery`) build on each other's state, so they can't be run
 alone; the first failure stops the run. Relayer/aggregator logs: `l1/deploy/local/*.log`.
 
 ## Architecture
@@ -42,7 +43,8 @@ alone; the first failure stops the run. Relayer/aggregator logs: `l1/deploy/loca
 - **`icm/`** (`main.go`: `deploy|send|read`) and **`ictt/`** (`main.go` dispatch, `steps.go` one func per ICTT Action
   List step, `chain.go` RPC/tx helpers) deploy contracts through Go bindings from `github.com/ava-labs/icm-services`;
   no Solidity toolchain.
-- **`e2e/e2e_test.go`** shells out to the built binaries (`l1/bin/*`, `bin/icm`, `bin/ictt`), not to Go packages.
+- **`e2e/e2e_test.go`** shells out to the built binaries (`l1/bin/*`, `bin/icm`, `bin/ictt`), not to Go packages, and
+  probes the endpoints directly with stdlib HTTP/JSON-RPC (no deps in its go.mod). `TestRunning` = `make e2e-check`.
 
 ## Versions and generated code
 

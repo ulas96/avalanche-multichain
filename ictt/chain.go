@@ -110,7 +110,16 @@ func wait(c *chain, tx *types.Transaction, what string) *types.Receipt {
 	if r.Status != types.ReceiptStatusSuccessful {
 		log.Fatalf("%s on %s reverted: %s", what, c.name, tx.Hash())
 	}
-	return r
+	// The receipt can arrive before its block is accepted, while reads at "latest" only see accepted
+	// blocks: wait for it so the step's own checks see the tx's effects.
+	for {
+		n, err := c.BlockNumber(wctx)
+		must(err)
+		if n >= r.BlockNumber.Uint64() {
+			return r
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 }
 
 // sendValue sends plain native coin.

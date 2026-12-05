@@ -18,6 +18,7 @@ import (
 	"github.com/ava-labs/icm-services/abi-bindings/go/teleporter/tests/TestMessenger"
 	"github.com/ava-labs/libevm/accounts/abi/bind"
 	"github.com/ava-labs/libevm/common"
+	"github.com/ava-labs/libevm/core/types"
 	"github.com/ava-labs/libevm/crypto"
 	"github.com/ava-labs/libevm/ethclient"
 )
@@ -129,12 +130,9 @@ func run(ctx context.Context, cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
-		receipt, err := bind.WaitMined(ctx, client, tx)
+		receipt, err := mined(ctx, client, tx)
 		if err != nil {
 			return err
-		}
-		if receipt.Status != 1 {
-			return fmt.Errorf("send tx %s reverted", tx.Hash())
 		}
 		fmt.Println("tx:", tx.Hash())
 		tm, err := teleportermessenger.NewTeleporterMessenger(teleporterAddr, client)
@@ -207,6 +205,32 @@ func waitDelivered(ctx context.Context, src, dst *Chain, msg string) error {
 	}
 }
 
+// mined waits for tx's receipt, fails if it reverted, then waits until reads at "latest" include its
+// block: a receipt can arrive before the block is accepted, and Avalanche serves "latest" from accepted blocks.
+func mined(ctx context.Context, client *ethclient.Client, tx *types.Transaction) (*types.Receipt, error) {
+	r, err := bind.WaitMined(ctx, client, tx)
+	if err != nil {
+		return nil, err
+	}
+	if r.Status != types.ReceiptStatusSuccessful {
+		return nil, fmt.Errorf("tx %s reverted", tx.Hash())
+	}
+	for {
+		n, err := client.BlockNumber(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if n >= r.BlockNumber.Uint64() {
+			return r, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
 // connect dials the chain and builds a signer from the PRIVATE_KEY env var.
 func connect(ctx context.Context, c *Chain) (*ethclient.Client, *bind.TransactOpts, error) {
 	key, err := crypto.HexToECDSA(strings.TrimPrefix(os.Getenv("PRIVATE_KEY"), "0x"))
@@ -247,7 +271,7 @@ func deploy(ctx context.Context, name string, c *Chain) error {
 		if err != nil {
 			return err
 		}
-		if _, err := bind.WaitDeployed(ctx, client, tx); err != nil {
+		if _, err := mined(ctx, client, tx); err != nil {
 			return err
 		}
 		c.Registry = addr.Hex()
@@ -257,7 +281,7 @@ func deploy(ctx context.Context, name string, c *Chain) error {
 	if err != nil {
 		return err
 	}
-	if _, err := bind.WaitDeployed(ctx, client, tx); err != nil {
+	if _, err := mined(ctx, client, tx); err != nil {
 		return err
 	}
 	c.Messenger = addr.Hex()

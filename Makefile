@@ -16,7 +16,7 @@ APP_ENV += PRIVATE_KEY=$(EWOQ) MINTER_ADMIN_KEY=$(EWOQ) MANAGER= TOKEN= HOME_RPC
 endif
 L1 := cd l1 && ./bin/l1 -network $(NETWORK)
 
-.PHONY: help bins test up down status icm-demo ictt-all e2e e2e-fuji
+.PHONY: help bins test up down status icm-demo ictt-all e2e e2e-check e2e-fuji
 help:
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
@@ -52,6 +52,9 @@ ictt-all: ## ICTT: C-Chain ERC20 -> L1 native gas token, then send both ways
 
 e2e: bins ## local tmpnet end-to-end test of every service (~3 min), tears everything down
 	cd e2e && go test -tags e2e -count=1 -timeout 40m -v -run TestLocal .
+
+e2e-check: bins ## every e2e check against the stack `make up` left running (leaves it running)
+	cd e2e && go test -tags e2e -count=1 -timeout 20m -v -run TestRunning .
 
 e2e-fuji: bins ## end-to-end test against your launched Fuji L1 + running relayer (skips if none)
 	cd e2e && go test -tags e2e -count=1 -timeout 40m -v -run TestFuji .

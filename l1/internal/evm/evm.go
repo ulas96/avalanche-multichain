@@ -7,6 +7,7 @@ import (
 	"crypto/ecdsa"
 	"fmt"
 	"math/big"
+	"time"
 
 	"github.com/ava-labs/avalanchego/graft/subnet-evm/accounts/abi/bind"
 	"github.com/ava-labs/avalanchego/graft/subnet-evm/ethclient"
@@ -70,7 +71,22 @@ func (c *Chain) Wait(ctx context.Context, tx *types.Transaction) (*types.Receipt
 	if r.Status != types.ReceiptStatusSuccessful {
 		return r, fmt.Errorf("tx %s reverted", tx.Hash())
 	}
-	return r, nil
+	// A receipt can arrive before its block is accepted, while reads at "latest" (the next tx's
+	// AcceptedNonceAt, gas estimates, state checks) only see accepted blocks: wait for it.
+	for {
+		n, err := c.BlockNumber(ctx)
+		if err != nil {
+			return r, err
+		}
+		if n >= r.BlockNumber.Uint64() {
+			return r, nil
+		}
+		select {
+		case <-ctx.Done():
+			return r, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
 
 // Send signs and sends a dynamic-fee tx (used where bind can't express the tx, e.g. Warp predicates).
