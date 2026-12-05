@@ -1,0 +1,31 @@
+{
+  "network": "fuji",
+  "chainName": "permissionedl1",
+  "evmChainId": 0,
+
+  "apiUri": "https://api.avax-test.network",
+  "l1NodeUri": "",
+  "validatorUris": [],
+
+  "alloc": {},
+  "feeConfig": {
+    "gasLimit": 12000000,
+    "targetBlockRate": 2,
+    "minBaseFee": 25000000000,
+    "targetGas": 60000000,
+    "baseFeeChangeDenominator": 36,
+    "minBlockGasCost": 0,
+    "maxBlockGasCost": 1000000,
+    "blockGasCostStep": 200000
+  },
+
+  "owner": "0x0000000000000000000000000000000000000000",
+  "churnPeriodSeconds": 3600,
+  "maximumChurnPercentage": 20,
+
+  "validatorWeight": 100,
+  "validatorBalanceNAVAX": 5000000000,
+
+  "relayerAddress": "0x0000000000000000000000000000000000000000",
+  "signatureAggregatorUrl": "http://127.0.0.1:8082"
+}

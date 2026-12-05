@@ -32,3 +32,6 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Built icm and ictt CLIs (l1 binaries live in l1/bin/)
+/bin/

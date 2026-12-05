@@ -1,0 +1,29 @@
+# One Fuji L1 validator per VM. Run on 5+ VMs across regions (action list, Phase 4).
+#   docker compose -f deploy/fuji-node/docker-compose.yml up -d --build            # before `l1 create`
+#   SUBNET_ID=<from state/fuji.json> docker compose ... up -d                       # after `l1 create`
+# Only 9651 (P2P) is public; the relayer and signature-aggregator need it reachable.
+# The API stays on 127.0.0.1: reach it with `ssh -L 19650:127.0.0.1:9650 <vm>` and list
+# http://127.0.0.1:1965x in config/fuji.json validatorUris.
+# Back up the volume's staking/ dir (staker.crt, staker.key, signer.key): losing it loses the NodeID and BLS key.
+services:
+  avalanchego:
+    build:
+      context: ../..
+      dockerfile: deploy/fuji-node/Dockerfile
+    restart: unless-stopped
+    command:
+      - ./avalanchego
+      - --network-id=fuji
+      - --partial-sync-primary-network=true
+      - --track-subnets=${SUBNET_ID:-}
+      - --plugin-dir=/plugins
+      - --data-dir=/data
+      - --http-host=0.0.0.0
+      - --public-ip-resolution-service=opendns
+    ports:
+      - "9651:9651"
+      - "127.0.0.1:9650:9650"
+    volumes:
+      - avalanchego:/data
+volumes:
+  avalanchego:
